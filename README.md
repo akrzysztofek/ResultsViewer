@@ -1,6 +1,6 @@
 # ResultsViewer
 
-A single web page that shows the newest answer ScreenAnalyzer committed to a private GitHub repo: the question, the chosen answer in large type, and a bar with the probability of each option. It checks for a new answer every 15 seconds.
+A single web page that shows the newest answer ScreenAnalyzer committed to a private GitHub repo: the question, the chosen answer in large type, and a bar with the probability of each option. It checks for a new answer every 5 seconds.
 
 The page holds no data. In the browser it asks GitHub for the newest file under `answers/` in the repo you enter, using a token that is saved only in that browser.
 
