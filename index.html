@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latest result</title>
+<meta name="description" content="Shows the newest answer that ScreenAnalyzer committed to a private GitHub repo, with a probability bar for each option.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--soft:light-dark(#5b5f66,#9fb3a8);--green:#00a862;--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#e3e7e5,#1d3428);--bar:light-dark(#d7f2e4,#163a28);--bad:light-dark(#b42318,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;max-width:1000px;margin:0 auto;padding:16px}
+header h1{font-size:20px;margin:0}
+#status{color:var(--soft);font-size:14px}
+#status.err{color:var(--bad)}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--green);border-color:var(--green);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+main{max-width:1000px;margin:0 auto;padding:0 16px 48px}
+.band{background:var(--green);color:#fff;margin:0 -16px;padding:28px 16px 32px}
+.band .q{font-size:clamp(22px,4vw,34px);margin:6px 0 18px;max-width:30ch}
+.band .meta{font-size:14px;opacity:.9}
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.pick .big{font-size:clamp(56px,14vw,104px)}
+.pick span{font-size:17px}
+.opts{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:2.2em minmax(0,1fr) 4.2em;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden}
+.opt .fill{position:absolute;inset:0 auto 0 0;background:var(--bar);z-index:0}
+.opt>*:not(.fill){position:relative;z-index:1}
+.opt b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+.opt .pct{text-align:end;font-weight:600;font-variant-numeric:tabular-nums}
+.opt.on{border-color:var(--green);border-width:2px}
+.opt.on b,.opt.on .pct{color:light-dark(#007a47,#5fe0a3)}
+.block+.block{margin-top:40px}
+.plain{background:var(--mist);border-radius:12px;padding:20px;margin-top:24px;overflow-x:auto}
+.plain table{border-collapse:collapse}.plain td,.plain th{border:1px solid var(--line);padding:4px 10px}
+footer{color:var(--soft);font-size:14px;margin-top:28px}
+dialog{border:0;border-radius:16px;padding:24px;width:min(460px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+label{display:block;font-weight:600;margin-top:14px}
+input{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hint{color:var(--soft);font-size:14px;margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:20px}
+.empty{padding:48px 0}
+@media (prefers-reduced-motion:no-preference){.opt .fill{transition:width .4s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Latest result</h1>
+  <span id="status">Not connected</span>
+  <button id="open" type="button">Settings</button>
+</header>
+<main id="out">
+  <div class="empty">
+    <h2>Connect your answers repo</h2>
+    <p>This page shows the newest answer from a private GitHub repo. Open Settings and enter the repo and a read-only token. Both stay in this browser.</p>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 style="margin:0">Settings</h2>
+    <label for="repo">Answers repo</label>
+    <input id="repo" placeholder="owner/repo" autocomplete="off" required pattern="[A-Za-z0-9-]+/[A-Za-z0-9_.-]+">
+    <label for="token">GitHub token</label>
+    <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+    <p class="hint">A fine-grained token with read access to Contents of that one repo. It is saved only in this browser, on this device. Leave empty to keep the saved one.</p>
+    <div class="row">
+      <button id="forget" type="button">Forget token</button>
+      <button id="cancel" type="button">Cancel</button>
+      <button class="main" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.12/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
+<script>
+{
+const REFRESH_MS = 15000, KEY = "resultsViewer";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+
+let cfg = {};
+try { cfg = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+
+// GitHub API with ETags: an unchanged answer costs a 304, which does not count against the rate limit.
+const cache = new Map();
+async function gh(path, raw) {
+  const headers = { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" };
+  const hit = cache.get(path + raw);
+  if (hit) headers["If-None-Match"] = hit.etag;
+  const res = await fetch("https://api.github.com/repos/" + cfg.repo + path, { headers, cache: "no-store" });
+  if (res.status === 304 && hit) return hit.body;
+  if (!res.ok) {
+    const why = { 401: "the token was not accepted", 403: "the token cannot read this repo, or the rate limit was reached", 404: "repo not found, or the token cannot see it" }[res.status];
+    throw new Error(why || "GitHub answered " + res.status);
+  }
+  const body = raw ? await res.text() : await res.json();
+  const etag = res.headers.get("ETag");
+  if (etag) cache.set(path + raw, { etag, body });
+  return body;
+}
+
+async function latest() {
+  const [commit] = await gh("/commits?path=answers&per_page=1");
+  if (!commit) return null;
+  const detail = await gh("/commits/" + commit.sha);
+  const files = detail.files.filter(f => /^answers\/.+\.md$/.test(f.filename) && f.status !== "removed").map(f => f.filename).sort();
+  if (!files.length) return null;
+  const path = files[files.length - 1];
+  return { path, text: await gh("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + commit.sha, true) };
+}
+
+// Front matter is simple "key: value" lines between --- markers.
+function split(text) {
+  const m = text.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!m) return { meta: {}, body: text };
+  const meta = {};
+  for (const line of m[1].split("\n")) {
+    const i = line.indexOf(":");
+    if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return { meta, body: m[2].trim() };
+}
+
+// The prompt's format: Question, Type, a table of options with a probability each, Answer. Repeats per question.
+function questions(body) {
+  const out = [];
+  for (const part of body.split(/\n(?=Question:)/)) {
+    const q = part.match(/^Question:\s*(.+)$/m);
+    const answer = part.match(/^Answer:\s*(.*)$/m);
+    const type = part.match(/^Type:\s*(.+)$/m);
+    const opts = [...part.matchAll(/^\|\s*([A-Za-z0-9]{1,2})\s*\|\s*(.*?)\s*\|\s*(\d{1,3})\s*%\s*\|\s*$/gm)]
+      .map(m => ({ id: m[1], text: m[2], pct: Math.min(100, +m[3]) }));
+    if (!q || !answer || !opts.length) return null;
+    out.push({ q: q[1], type: type ? type[1].trim() : "", opts, picks: answer[1].split(/[,\s]+/).filter(Boolean) });
+  }
+  return out.length ? out : null;
+}
+
+const when = s => {
+  const d = new Date(s.replace(" ", "T"));
+  return isNaN(d) ? s : d.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+};
+
+function render({ path, text }) {
+  const { meta, body } = split(text);
+  const qs = questions(body);
+  const facts = [meta.taken && "Screenshot " + when(meta.taken), meta.model].filter(Boolean).map(esc).join(" · ");
+  let html;
+  if (qs) {
+    html = qs.map(x => `
+      <section class="block">
+        <div class="band">
+          <div class="meta">${facts}${x.type ? " · " + esc(x.type) + " choice" : ""}</div>
+          <h2 class="q">${esc(x.q)}</h2>
+          <div class="pick"><span class="big">${esc(x.picks.join(", ") || "?")}</span><span>${x.picks.length > 1 ? "answers" : "answer"}</span></div>
+        </div>
+        <ul class="opts">${x.opts.map(o => `
+          <li class="opt${x.picks.includes(o.id) ? " on" : ""}">
+            <span class="fill" style="width:${o.pct}%"></span>
+            <b>${esc(o.id)}</b><span>${esc(o.text)}</span><span class="pct">${o.pct}%</span>
+          </li>`).join("")}
+        </ul>
+      </section>`).join("");
+  } else {
+    // Any other answer, e.g. "No question found." or a different prompt: show it as Markdown, sanitized.
+    const md = window.marked && window.DOMPurify
+      ? DOMPurify.sanitize(marked.parse(body), { FORBID_TAGS: ["style", "form", "input", "img"], FORBID_ATTR: ["style"] })
+      : esc(body).replace(/\n/g, "<br>");
+    html = `<section class="block"><div class="band"><div class="meta">${facts}</div><h2 class="q">Latest answer</h2></div><div class="plain">${md}</div></section>`;
+  }
+  $("out").innerHTML = html + `<footer>${esc(path)}</footer>`;
+}
+
+let shown = "", timer;
+async function refresh() {
+  clearTimeout(timer);
+  if (!cfg.repo || !cfg.token) return;
+  try {
+    const r = await latest();
+    if (!r) $("out").innerHTML = '<div class="empty"><h2>No answers yet</h2><p>This page updates by itself when the first one arrives.</p></div>';
+    else if (r.path + r.text !== shown) { render(r); shown = r.path + r.text; }
+    $("status").className = "";
+    $("status").textContent = "Checked " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  } catch (e) {
+    $("status").className = "err";
+    $("status").textContent = "Cannot load: " + e.message;
+  }
+  timer = setTimeout(refresh, REFRESH_MS);
+}
+
+const dlg = $("dlg");
+function openSettings() {
+  $("repo").value = cfg.repo || "";
+  $("token").value = "";
+  $("token").placeholder = cfg.token ? "saved (…" + cfg.token.slice(-4) + ")" : "github_pat_...";
+  dlg.showModal();
+}
+$("open").addEventListener("click", openSettings);
+$("cancel").addEventListener("click", () => dlg.close());
+$("forget").addEventListener("click", () => { delete cfg.token; save(); dlg.close(); location.reload(); });
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  cfg.repo = $("repo").value.trim();
+  const t = $("token").value.trim();
+  if (t) cfg.token = t;
+  save(); dlg.close(); cache.clear(); shown = "";
+  $("status").textContent = "Loading…";
+  refresh();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+if (cfg.repo && cfg.token) { $("status").textContent = "Loading…"; refresh(); }
+else openSettings();
+}
+</script>
+</body>
+</html>
